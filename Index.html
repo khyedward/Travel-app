@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>旅途記帳本 | 旅行消費記帳 App</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN for visual analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts: Inter & Noto Sans TC for crisp HK Traditional Chinese typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Hide scrollbar for horizontal pill lists while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Smooth modal animations */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-900 pb-28">
+
+  <!-- ==================== TOP STICKY HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <!-- Trip Selector Button -->
+      <button id="btnOpenTripModal" type="button" class="flex items-center gap-2.5 min-w-0 py-1.5 px-2.5 -ml-2 rounded-xl hover:bg-slate-100 active:bg-slate-200/70 transition text-left">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1">
+            <h1 id="headerTripName" class="font-bold text-slate-900 text-base truncate">載入中...</h1>
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+          <p id="headerRateInfo" class="text-xs text-slate-500 truncate">匯率載入中...</p>
+        </div>
+      </button>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Quick Rate Adjust Button -->
+        <button id="btnQuickRate" type="button" title="調整匯率" class="p-2.5 rounded-xl text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+        </button>
+        <!-- Export CSV Button -->
+        <button id="btnExportCsv" type="button" title="匯出 CSV" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 active:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span class="hidden sm:inline">匯出 CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- 1. HERO SUMMARY CARD -->
+    <section class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-brand-900 text-white p-5 sm:p-6 shadow-lg shadow-slate-900/10 relative overflow-hidden">
+      <!-- Subtle decorative circles -->
+      <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-brand-500/20 blur-2xl pointer-events-none"></div>
+      <div class="absolute -left-10 -bottom-10 w-32 h-32 rounded-full bg-teal-400/10 blur-2xl pointer-events-none"></div>
+
+      <div class="relative z-10">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-medium text-slate-300 tracking-wide uppercase">總支出 (港幣 HKD)</p>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span class="text-lg font-semibold text-brand-300">HK$</span>
+              <span id="summaryTotalHome" class="text-3xl sm:text-4xl font-bold tracking-tight">0.00</span>
+            </div>
+            <p class="mt-1 text-sm text-slate-300 font-medium">
+              約 <span id="summaryTotalLocal" class="text-white font-semibold">0</span> <span id="summaryLocalCode">JPY</span>
+            </p>
+          </div>
+
+          <!-- Today's Spend Badge -->
+          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl px-3.5 py-2.5 text-right shrink-0">
+            <p class="text-[11px] text-slate-300 font-medium">今日支出</p>
+            <p class="text-base sm:text-lg font-bold text-white mt-0.5">HK$ <span id="summaryTodayHome">0</span></p>
+            <p class="text-[11px] text-brand-200"><span id="summaryTodayLocal">0</span> <span id="summaryTodayLocalCode">JPY</span></p>
+          </div>
+        </div>
+
+        <!-- Budget Progress Bar (Shown only if budget > 0) -->
+        <div id="budgetContainer" class="mt-5 pt-4 border-t border-white/10 hidden">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span class="text-slate-300 font-medium">
+              總預算：HK$ <span id="budgetTotalDisplay" class="text-white font-semibold">0</span>
+            </span>
+            <span id="budgetStatusText" class="font-semibold text-brand-200">剩餘 HK$ 0</span>
+          </div>
+          <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+            <div id="budgetProgressBar" class="h-full bg-brand-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. VIEW SWITCHER TABS -->
+    <div class="bg-slate-200/70 p-1 rounded-2xl flex items-center gap-1">
+      <button id="tabBtnList" type="button" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 bg-white text-slate-900 shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+        </svg>
+        消費明細
+      </button>
+      <button id="tabBtnAnalytics" type="button" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+        </svg>
+        消費分析
+      </button>
+    </div>
+
+    <!-- ==================== TAB 1: EXPENSE LIST ==================== -->
+    <section id="viewList" class="space-y-4">
+      <!-- Search & Filter Card -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-3">
+        <!-- Search Input + Payment Filter -->
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input id="filterSearch" type="text" placeholder="搜尋備註（例如：拉麵、地鐵）..." class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition" />
+          </div>
+          <select id="filterPayment" class="sm:w-36 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition">
+            <option value="all">全部支付方式</option>
+            <option value="cash">💵 現金</option>
+            <option value="card">💳 信用卡</option>
+            <option value="epay">📱 電子支付</option>
+          </select>
+        </div>
+
+        <!-- Category Filter Pills (Horizontal Scroll on Mobile) -->
+        <div id="filterCategoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Grouped Expense List Container -->
+      <div id="expenseListContainer" class="space-y-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ANALYTICS ==================== -->
+    <section id="viewAnalytics" class="hidden space-y-4">
+      <!-- Category Breakdown Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-brand-500 inline-block"></span>
+          分類支出比例
+        </h2>
+        <div id="analyticsEmptyState" class="hidden py-10 text-center text-slate-400 text-sm">
+          暫時未有消費紀錄，記低第一筆消費即刻睇到圖表分析！
+        </div>
+        <div id="analyticsChartsWrapper" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
+            <div class="relative h-56 w-full flex items-center justify-center">
+              <canvas id="categoryChart"></canvas>
+            </div>
+            <div id="categoryBreakdownList" class="space-y-2.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Trend Card -->
+      <div id="dailyTrendCard" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-indigo-500 inline-block"></span>
+          每日支出趨勢 (HKD)
+        </h2>
+        <div class="relative h-60 w-full">
+          <canvas id="dailyChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FLOATING ACTION BUTTON (ADD EXPENSE) ==================== -->
+  <div class="fixed bottom-6 left-0 right-0 z-30 pointer-events-none flex justify-center px-4">
+    <button id="btnAddExpense" type="button" class="pointer-events-auto flex items-center gap-2 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-bold px-6 py-3.5 rounded-full shadow-lg shadow-brand-600/30 transition transform">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      <span>記一筆</span>
+    </button>
+  </div>
+
+  <!-- ==================== MODAL 1: ADD / EDIT EXPENSE ==================== -->
+  <div id="expenseModal" class="fixed inset-0 z-50 hidden">
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs" onclick="closeExpenseModal()"></div>
+    <!-- Sheet / Dialog -->
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-0 sm:p-4 pointer-events-none">
+      <div class="pointer-events-auto w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] overflow-y-auto animate-slide-up sm:animate-fade-in">
+        <!-- Modal Header -->
+        <div class="sticky top-0 bg-white/95 backdrop-blur-sm px-5 py-4 border-b border-slate-100 flex items-center justify-between z-10">
+          <h3 id="expenseModalTitle" class="text-lg font-bold text-slate-900">新增消費</h3>
+          <button type="button" onclick="closeExpenseModal()" class="p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Expense Form -->
+        <form id="expenseForm" class="p-5 space-y-5">
+          <input type="hidden" id="expId" />
+
+          <!-- Amount & Currency Switcher -->
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <label for="expAmount" class="text-xs font-semibold text-slate-500">消費金額</label>
+              <!-- Currency Toggle Pill -->
+              <div class="inline-flex bg-slate-200/80 p-0.5 rounded-xl">
+                <button type="button" id="btnCurrLocal" class="px-3 py-1 rounded-lg text-xs font-bold bg-white text-brand-700 shadow-xs transition">JPY</button>
+                <button type="button" id="btnCurrHome" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-600 transition">HKD</button>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="expCurrencyPrefix" class="text-xl font-bold text-slate-400">JPY</span>
+              <input id="expAmount" type="number" step="any" min="0.01" inputmode="decimal" required placeholder="0" class="w-full bg-transparent text-3xl font-bold text-slate-900 focus:outline-none placeholder:text-slate-300" />
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 text-xs">
+              <span class="text-slate-500">即時換算</span>
+              <span id="expConversionPreview" class="font-bold text-brand-700">≈ HK$ 0.00</span>
+            </div>
+          </div>
+
+          <!-- Category Selector Grid -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-2">消費分類</label>
+            <div id="expCategoryGrid" class="grid grid-cols-3 gap-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Payment Method -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-2">支付方式</label>
+            <div class="grid grid-cols-3 gap-2" id="expPaymentGroup">
+              <button type="button" data-pay="cash" class="pay-btn py-2.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition">💵 現金</button>
+              <button type="button" data-pay="card" class="pay-btn py-2.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition">💳 信用卡</button>
+              <button type="button" data-pay="epay" class="pay-btn py-2.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition">📱 電子支付</button>
+            </div>
+          </div>
+
+          <!-- Date & Note -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="expDate" class="block text-xs font-semibold text-slate-500 mb-1.5">日期</label>
+              <input id="expDate" type="date" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+            </div>
+            <div>
+              <label for="expNote" class="block text-xs font-semibold text-slate-500 mb-1.5">備註</label>
+              <input id="expNote" type="text" placeholder="例如：一蘭拉麵、地鐵車飛" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex items-center gap-2.5 pt-2">
+            <button id="btnDeleteExpense" type="button" class="hidden px-4 py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-sm transition">
+              刪除
+            </button>
+            <button type="submit" class="flex-1 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-brand-600/20 transition">
+              儲存紀錄
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: TRIP MANAGER ==================== -->
+  <div id="tripModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs" onclick="closeTripModal()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center p-0 sm:p-4 pointer-events-none">
+      <div class="pointer-events-auto w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] overflow-y-auto animate-slide-up sm:animate-fade-in">
+        <!-- Header -->
+        <div class="sticky top-0 bg-white/95 backdrop-blur-sm px-5 py-4 border-b border-slate-100 flex items-center justify-between z-10">
+          <h3 class="text-lg font-bold text-slate-900">旅程管理</h3>
+          <button type="button" onclick="closeTripModal()" class="p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-6">
+          <!-- Existing Trips List -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">我嘅旅程</h4>
+              <button id="btnToggleNewTripForm" type="button" class="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1">
+                <span>+ 新增旅程</span>
+              </button>
+            </div>
+            <div id="tripListContainer" class="space-y-2.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Create / Edit Trip Form -->
+          <form id="tripForm" class="hidden bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+              <h4 id="tripFormTitle" class="text-sm font-bold text-slate-800">建立新旅程</h4>
+              <button type="button" id="btnCancelTripForm" class="text-xs text-slate-500 hover:text-slate-700">取消</button>
+            </div>
+            <input type="hidden" id="tripEditId" />
+
+            <div>
+              <label for="tripNameInput" class="block text-xs font-semibold text-slate-600 mb-1">旅程名稱</label>
+              <input id="tripNameInput" type="text" required placeholder="例如：曼谷輕鬆遊 🇹🇭" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="tripLocalCurrency" class="block text-xs font-semibold text-slate-600 mb-1">當地貨幣</label>
+                <select id="tripLocalCurrency" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+              <div>
+                <label for="tripRateInput" class="block text-xs font-semibold text-slate-600 mb-1">匯率 (1 外幣 = ? HKD)</label>
+                <input id="tripRateInput" type="number" step="any" min="0.0001" required class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+              </div>
+            </div>
+            <p id="tripRateHint" class="text-[11px] text-slate-500 -mt-2"></p>
+
+            <div>
+              <label for="tripBudgetInput" class="block text-xs font-semibold text-slate-600 mb-1">總預算 (HKD，可留空)</label>
+              <input id="tripBudgetInput" type="number" step="any" min="0" placeholder="例如：10000" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition">
+              儲存旅程設定
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: CUSTOM CONFIRM DIALOG ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs" onclick="closeConfirmModal()"></div>
+    <div class="relative bg-white rounded-3xl max-w-xs w-full p-5 shadow-2xl animate-fade-in text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+      </div>
+      <div>
+        <h4 id="confirmTitle" class="text-base font-bold text-slate-900">確定要刪除？</h4>
+        <p id="confirmMessage" class="text-xs text-slate-500 mt-1">刪除後將無法復原。</p>
+      </div>
+      <div class="flex gap-2.5">
+        <button type="button" onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">取消</button>
+        <button id="btnConfirmAction" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition">確定刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toastText" class="bg-slate-900/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg backdrop-blur-sm">
+      已儲存
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & CONFIGURATION
+    // =========================================================================
+    const STORAGE_KEY = 'hk_travel_expense_tracker_v1';
+
+    // Supported currencies with default reference rates (1 Local = X HKD)
+    const CURRENCIES = {
+      JPY: { name: '日圓', flag: '🇯🇵', defaultRate: 0.052, decimals: 0 },
+      THB: { name: '泰銖', flag: '🇹🇭', defaultRate: 0.228, decimals: 0 },
+      KRW: { name: '韓圜', flag: '🇰🇷', defaultRate: 0.0056, decimals: 0 },
+      TWD: { name: '新台幣', flag: '🇹🇼', defaultRate: 0.242, decimals: 0 },
+      EUR: { name: '歐羅', flag: '🇪🇺', defaultRate: 8.45, decimals: 2 },
+      USD: { name: '美元', flag: '🇺🇸', defaultRate: 7.78, decimals: 2 },
+      GBP: { name: '英鎊', flag: '🇬🇧', defaultRate: 9.88, decimals: 2 },
+      SGD: { name: '新加坡元', flag: '🇸🇬', defaultRate: 5.82, decimals: 2 },
+      CNY: { name: '人民幣', flag: '🇨🇳', defaultRate: 1.08, decimals: 2 },
+      AUD: { name: '澳元', flag: '🇦🇺', defaultRate: 5.10, decimals: 2 },
+    };
+
+    // Expense Categories with HK terminology, emoji icons, and chart colors
+    const CATEGORIES = [
+      { id: 'food', label: '餐飲', icon: '🍜', color: '#f97316', bg: 'bg-orange-100', text: 'text-orange-700' },
+      { id: 'transport', label: '交通', icon: '🚇', color: '#3b82f6', bg: 'bg-blue-100', text: 'text-blue-700' },
+      { id: 'hotel', label: '住宿', icon: '🏨', color: '#8b5cf6', bg: 'bg-violet-100', text: 'text-violet-700' },
+      { id: 'shopping', label: '購物', icon: '🛍️', color: '#ec4899', bg: 'bg-pink-100', text: 'text-pink-700' },
+      { id: 'fun', label: '玩樂/門票', icon: '🎢', color: '#14b8a6', bg: 'bg-teal-100', text: 'text-teal-700' },
+      { id: 'other', label: '其他', icon: '✨', color: '#64748b', bg: 'bg-slate-100', text: 'text-slate-700' },
+    ];
+
+    const PAYMENT_LABELS = {
+      cash: { label: '現金', icon: '💵' },
+      card: { label: '信用卡', icon: '💳' },
+      epay: { label: '電子支付', icon: '📱' },
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let state = {
+      activeTripId: null,
+      trips: []
+    };
+
+    // UI transient state
+    let currentTab = 'list'; // 'list' | 'analytics'
+    let filterCategory = 'all';
+    let filterPayment = 'all';
+    let filterSearch = '';
+
+    // Expense Modal transient state
+    let modalInputCurrency = 'local'; // 'local' | 'home'
+    let modalSelectedCategory = 'food';
+    let modalSelectedPayment = 'cash';
+
+    // Chart.js instances
+    let categoryChartInstance = null;
+    let dailyChartInstance = null;
+
+    // Confirm modal callback
+    let confirmCallback = null;
+
+    // =========================================================================
+    // 3. HELPER FUNCTIONS
+    // =========================================================================
+    function getTodayStr() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getOffsetDateStr(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function formatNumber(num, decimals = 2) {
+      return Number(num || 0).toLocaleString('en-HK', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function formatDateLabel(dateStr) {
+      const today = getTodayStr();
+      const yesterday = getOffsetDateStr(-1);
+      const d = new Date(dateStr + 'T00:00:00');
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      const wd = weekdays[d.getDay()];
+      const formatted = `${d.getMonth() + 1}月${d.getDate()}日 (週${wd})`;
+      if (dateStr === today) return `今日 · ${formatted}`;
+      if (dateStr === yesterday) return `昨日 · ${formatted}`;
+      return formatted;
+    }
+
+    function getActiveTrip() {
+      return state.trips.find(t => t.id === state.activeTripId) || state.trips[0] || null;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      toastText.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    // =========================================================================
+    // 4. STORAGE & SAMPLE DATA
+    // =========================================================================
+    function createSampleData() {
+      const sampleTripId = generateId('trip');
+      const today = getTodayStr();
+      const yesterday = getOffsetDateStr(-1);
+      const twoDaysAgo = getOffsetDateStr(-2);
+
+      return {
+        activeTripId: sampleTripId,
+        trips: [
+          {
+            id: sampleTripId,
+            name: '東京秋日美食之旅 🇯🇵',
+            homeCurrency: 'HKD',
+            localCurrency: 'JPY',
+            rate: 0.052, // 1 JPY = 0.052 HKD
+            budget: 8000, // HKD
+            expenses: [
+              { id: generateId('exp'), date: today, category: 'food', payment: 'cash', localAmount: 1480, note: '一蘭拉麵（加蛋加麵）' },
+              { id: generateId('exp'), date: today, category: 'transport', payment: 'epay', localAmount: 2000, note: 'Apple Pay Suica 增值' },
+              { id: generateId('exp'), date: yesterday, category: 'shopping', payment: 'card', localAmount: 12500, note: '松本清藥妝店退稅購物' },
+              { id: generateId('exp'), date: yesterday, category: 'fun', payment: 'card', localAmount: 2500, note: 'SHIBUYA SKY 展望台門票' },
+              { id: generateId('exp'), date: yesterday, category: 'food', payment: 'cash', localAmount: 3800, note: '築地市場海鮮丼' },
+              { id: generateId('exp'), date: twoDaysAgo, category: 'hotel', payment: 'card', localAmount: 28000, note: '新宿酒店首兩晚房費' },
+              { id: generateId('exp'), date: twoDaysAgo, category: 'transport', payment: 'card', localAmount: 3250, note: 'Narita Express 機場快線' },
+            ]
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
+            state = parsed;
+            if (!state.trips.some(t => t.id === state.activeTripId)) {
+              state.activeTripId = state.trips[0].id;
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load state from localStorage:', e);
+      }
+      state = createSampleData();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save state to localStorage:', e);
+      }
+    }
+
+    // =========================================================================
+    // 5. RENDERING FUNCTIONS
+    // =========================================================================
+    function renderAll() {
+      const trip = getActiveTrip();
+      if (!trip) return;
+
+      renderHeader(trip);
+      renderSummary(trip);
+      renderFilterPills();
+      renderExpenseList(trip);
+
+      if (currentTab === 'analytics') {
+        renderAnalytics(trip);
+      }
+    }
+
+    function renderHeader(trip) {
+      const currInfo = CURRENCIES[trip.localCurrency] || { name: trip.localCurrency, flag: '🌍', decimals: 2 };
+      document.getElementById('headerTripName').textContent = trip.name;
+
+      // Display intuitive rate hint for HK users (e.g. 100 JPY ≈ 5.20 HKD for small-unit currencies)
+      let rateText = `1 ${trip.localCurrency} = ${trip.rate} HKD`;
+      if (trip.rate < 0.1) {
+        rateText = `100 ${trip.localCurrency} ≈ ${(trip.rate * 100).toFixed(2)} HKD`;
+      }
+      document.getElementById('headerRateInfo').textContent = `${currInfo.flag} ${trip.localCurrency} · ${rateText}`;
+    }
+
+    function renderSummary(trip) {
+      const currInfo = CURRENCIES[trip.localCurrency] || { decimals: 2 };
+      const today = getTodayStr();
+
+      let totalLocal = 0;
+      let todayLocal = 0;
+
+      trip.expenses.forEach(exp => {
+        const amt = Number(exp.localAmount) || 0;
+        totalLocal += amt;
+        if (exp.date === today) {
+          todayLocal += amt;
+        }
+      });
+
+      const totalHome = totalLocal * trip.rate;
+      const todayHome = todayLocal * trip.rate;
+
+      document.getElementById('summaryTotalHome').textContent = formatNumber(totalHome, 2);
+      document.getElementById('summaryTotalLocal').textContent = formatNumber(totalLocal, currInfo.decimals);
+      document.getElementById('summaryLocalCode').textContent = trip.localCurrency;
+
+      document.getElementById('summaryTodayHome').textContent = formatNumber(todayHome, 0);
+      document.getElementById('summaryTodayLocal').textContent = formatNumber(todayLocal, currInfo.decimals);
+      document.getElementById('summaryTodayLocalCode').textContent = trip.localCurrency;
+
+      // Budget progress bar
+      const budgetContainer = document.getElementById('budgetContainer');
+      const budgetVal = Number(trip.budget) || 0;
+
+      if (budgetVal > 0) {
+        budgetContainer.classList.remove('hidden');
+        document.getElementById('budgetTotalDisplay').textContent = formatNumber(budgetVal, 0);
+
+        const pct = (totalHome / budgetVal) * 100;
+        const clampedPct = Math.min(pct, 100);
+        const remaining = budgetVal - totalHome;
+
+        const bar = document.getElementById('budgetProgressBar');
+        const statusText = document.getElementById('budgetStatusText');
+
+        bar.style.width = `${clampedPct}%`;
+        bar.classList.remove('bg-brand-400', 'bg-amber-400', 'bg-rose-500');
+        statusText.classList.remove('text-brand-200', 'text-amber-300', 'text-rose-300');
+
+        if (remaining < 0) {
+          bar.classList.add('bg-rose-500');
+          statusText.classList.add('text-rose-300');
+          statusText.textContent = `已超支 HK$ ${formatNumber(Math.abs(remaining), 0)} (${pct.toFixed(0)}%)`;
+        } else if (pct >= 80) {
+          bar.classList.add('bg-amber-400');
+          statusText.classList.add('text-amber-300');
+          statusText.textContent = `剩餘 HK$ ${formatNumber(remaining, 0)} (${pct.toFixed(0)}%)`;
+        } else {
+          bar.classList.add('bg-brand-400');
+          statusText.classList.add('text-brand-200');
+          statusText.textContent = `剩餘 HK$ ${formatNumber(remaining, 0)} (${pct.toFixed(0)}%)`;
+        }
+      } else {
+        budgetContainer.classList.add('hidden');
+      }
+    }
+
+    function renderFilterPills() {
+      const container = document.getElementById('filterCategoryPills');
+      const pills = [{ id: 'all', label: '全部分類', icon: '📋' }, ...CATEGORIES];
+
+      container.innerHTML = pills.map(cat => {
+        const isActive = filterCategory === cat.id;
+        const activeClasses = isActive
+          ? 'bg-slate-900 text-white shadow-xs'
+          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80';
+        return `
+          <button type="button" onclick="setCategoryFilter('${cat.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1 ${activeClasses}">
+            <span>${cat.icon}</span>
+            <span>${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderExpenseList(trip) {
+      const container = document.getElementById('expenseListContainer');
+      const currInfo = CURRENCIES[trip.localCurrency] || { decimals: 2 };
+      const kw = filterSearch.trim().toLowerCase();
+
+      // Filter expenses
+      const filtered = trip.expenses.filter(exp => {
+        if (filterCategory !== 'all' && exp.category !== filterCategory) return false;
+        if (filterPayment !== 'all' && exp.payment !== filterPayment) return false;
+        if (kw) {
+          const catObj = CATEGORIES.find(c => c.id === exp.category);
+          const matchNote = (exp.note || '').toLowerCase().includes(kw);
+          const matchCat = catObj && catObj.label.toLowerCase().includes(kw);
+          if (!matchNote && !matchCat) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-10 text-center border border-slate-100 shadow-sm">
+            <div class="text-4xl mb-3">🧾</div>
+            <p class="text-slate-700 font-bold text-sm">暫時未有符合條件嘅消費紀錄</p>
+            <p class="text-slate-400 text-xs mt-1">撳下面嘅「記一筆」按鈕開始記錄啦！</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Group by date descending
+      const groups = {};
+      filtered.forEach(exp => {
+        if (!groups[exp.date]) groups[exp.date] = [];
+        groups[exp.date].push(exp);
+      });
+
+      const sortedDates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+      container.innerHTML = sortedDates.map(date => {
+        const items = groups[date];
+        const dayTotalLocal = items.reduce((sum, e) => sum + (Number(e.localAmount) || 0), 0);
+        const dayTotalHome = dayTotalLocal * trip.rate;
+
+        const itemsHtml = items.map(exp => {
+          const cat = CATEGORIES.find(c => c.id === exp.category) || CATEGORIES[CATEGORIES.length - 1];
+          const pay = PAYMENT_LABELS[exp.payment] || PAYMENT_LABELS.cash;
+          const homeAmt = (Number(exp.localAmount) || 0) * trip.rate;
+
+          return `
+            <div onclick="openExpenseModal('${exp.id}')" class="flex items-center justify-between gap-3 p-3.5 hover:bg-slate-50 active:bg-slate-100/80 transition cursor-pointer">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl ${cat.bg} flex items-center justify-center text-xl shrink-0">
+                  ${cat.icon}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-semibold text-slate-900 text-sm truncate">${escapeHtml(exp.note || cat.label)}</p>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-[11px] font-medium ${cat.text} ${cat.bg} px-1.5 py-0.5 rounded-md">${cat.label}</span>
+                    <span class="text-[11px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md">${pay.icon} ${pay.label}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-bold text-slate-900 text-sm">HK$ ${formatNumber(homeAmt, 2)}</p>
+                <p class="text-xs text-slate-400 font-medium">${formatNumber(exp.localAmount, currInfo.decimals)} ${trip.localCurrency}</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-600">${formatDateLabel(date)}</span>
+              <span class="text-xs font-semibold text-slate-500">小計 HK$ ${formatNumber(dayTotalHome, 0)}</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${itemsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 6. ANALYTICS & CHARTS (Chart.js)
+    // =========================================================================
+    function renderAnalytics(trip) {
+      const emptyEl = document.getElementById('analyticsEmptyState');
+      const chartsWrapper = document.getElementById('analyticsChartsWrapper');
+      const dailyCard = document.getElementById('dailyTrendCard');
+
+      if (!trip.expenses || trip.expenses.length === 0) {
+        emptyEl.classList.remove('hidden');
+        chartsWrapper.classList.add('hidden');
+        dailyCard.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      chartsWrapper.classList.remove('hidden');
+      dailyCard.classList.remove('hidden');
+
+      // 1. Aggregate by Category
+      const catTotals = {};
+      CATEGORIES.forEach(c => catTotals[c.id] = 0);
+      let grandTotalHome = 0;
+
+      trip.expenses.forEach(exp => {
+        const homeAmt = (Number(exp.localAmount) || 0) * trip.rate;
+        if (catTotals[exp.category] !== undefined) {
+          catTotals[exp.category] += homeAmt;
+        } else {
+          catTotals.other += homeAmt;
+        }
+        grandTotalHome += homeAmt;
+      });
+
+      const activeCats = CATEGORIES.filter(c => catTotals[c.id] > 0)
+        .sort((a, b) => catTotals[b.id] - catTotals[a.id]);
+
+      // Render Doughnut Chart
+      const catCtx = document.getElementById('categoryChart').getContext('2d');
+      if (categoryChartInstance) categoryChartInstance.destroy();
+
+      categoryChartInstance = new Chart(catCtx, {
+        type: 'doughnut',
+        data: {
+          labels: activeCats.map(c => c.label),
+          datasets: [{
+            data: activeCats.map(c => Number(catTotals[c.id].toFixed(2))),
+            backgroundColor: activeCats.map(c => c.color),
+            borderWidth: 2,
+            borderColor: '#ffffff',
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` HK$ ${formatNumber(ctx.parsed, 2)}`
+              }
+            }
+          }
+        }
+      });
+
+      // Render Category Breakdown List
+      const listEl = document.getElementById('categoryBreakdownList');
+      listEl.innerHTML = activeCats.map(c => {
+        const amt = catTotals[c.id];
+        const pct = grandTotalHome > 0 ? (amt / grandTotalHome) * 100 : 0;
+        return `
+          <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${c.color}"></span>
+              <span class="font-medium text-slate-700">${c.icon} ${c.label}</span>
+            </div>
+            <div class="text-right">
+              <span class="font-bold text-slate-900">HK$ ${formatNumber(amt, 0)}</span>
+              <span class="text-xs text-slate-400 ml-1 w-10 inline-block">${pct.toFixed(0)}%</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Aggregate by Date (ascending)
+      const dateTotals = {};
+      trip.expenses.forEach(exp => {
+        const homeAmt = (Number(exp.localAmount) || 0) * trip.rate;
+        dateTotals[exp.date] = (dateTotals[exp.date] || 0) + homeAmt;
+      });
+
+      const sortedDates = Object.keys(dateTotals).sort((a, b) => a.localeCompare(b));
+      const labels = sortedDates.map(d => {
+        const parts = d.split('-');
+        return `${Number(parts[1])}/${Number(parts[2])}`;
+      });
+      const dataValues = sortedDates.map(d => Number(dateTotals[d].toFixed(2)));
+
+      const dailyCtx = document.getElementById('dailyChart').getContext('2d');
+      if (dailyChartInstance) dailyChartInstance.destroy();
+
+      dailyChartInstance = new Chart(dailyCtx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: '每日支出 (HKD)',
+            data: dataValues,
+            backgroundColor: '#0d9488',
+            borderRadius: 8,
+            maxBarThickness: 36
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` HK$ ${formatNumber(ctx.parsed.y, 2)}`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { size: 11 },
+                callback: (val) => '$' + val
+              }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. EXPENSE MODAL LOGIC
+    // =========================================================================
+    function openExpenseModal(expenseId = null) {
+      const trip = getActiveTrip();
+      if (!trip) return;
+
+      const modal = document.getElementById('expenseModal');
+      const title = document.getElementById('expenseModalTitle');
+      const deleteBtn = document.getElementById('btnDeleteExpense');
+
+      // Setup currency toggle button labels
+      document.getElementById('btnCurrLocal').textContent = trip.localCurrency;
+      document.getElementById('btnCurrHome').textContent = trip.homeCurrency;
+
+      if (expenseId) {
+        const exp = trip.expenses.find(e => e.id === expenseId);
+        if (!exp) return;
+        title.textContent = '編輯消費紀錄';
+        deleteBtn.classList.remove('hidden');
+        document.getElementById('expId').value = exp.id;
+        document.getElementById('expAmount').value = exp.localAmount;
+        document.getElementById('expDate').value = exp.date;
+        document.getElementById('expNote').value = exp.note || '';
+        modalInputCurrency = 'local';
+        modalSelectedCategory = exp.category;
+        modalSelectedPayment = exp.payment;
+      } else {
+        title.textContent = '新增消費';
+        deleteBtn.classList.add('hidden');
+        document.getElementById('expId').value = '';
+        document.getElementById('expAmount').value = '';
+        document.getElementById('expDate').value = getTodayStr();
+        document.getElementById('expNote').value = '';
+        modalInputCurrency = 'local';
+        modalSelectedCategory = 'food';
+        modalSelectedPayment = 'cash';
+      }
+
+      updateModalCurrencyUI();
+      renderModalCategoryGrid();
+      updateModalPaymentUI();
+      updateConversionPreview();
+
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('expAmount').focus(), 120);
+    }
+
+    function closeExpenseModal() {
+      document.getElementById('expenseModal').classList.add('hidden');
+    }
+
+    function updateModalCurrencyUI() {
+      const trip = getActiveTrip();
+      const btnLocal = document.getElementById('btnCurrLocal');
+      const btnHome = document.getElementById('btnCurrHome');
+      const prefix = document.getElementById('expCurrencyPrefix');
+
+      if (modalInputCurrency === 'local') {
+        btnLocal.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-white text-brand-700 shadow-xs transition';
+        btnHome.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 transition';
+        prefix.textContent = trip.localCurrency;
+      } else {
+        btnHome.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-white text-brand-700 shadow-xs transition';
+        btnLocal.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 transition';
+        prefix.textContent = 'HK$';
+      }
+      updateConversionPreview();
+    }
+
+    function updateConversionPreview() {
+      const trip = getActiveTrip();
+      const currInfo = CURRENCIES[trip.localCurrency] || { decimals: 2 };
+      const val = parseFloat(document.getElementById('expAmount').value) || 0;
+      const preview = document.getElementById('expConversionPreview');
+
+      if (modalInputCurrency === 'local') {
+        const homeVal = val * trip.rate;
+        preview.textContent = `≈ HK$ ${formatNumber(homeVal, 2)}`;
+      } else {
+        const localVal = trip.rate > 0 ? val / trip.rate : 0;
+        preview.textContent = `≈ ${formatNumber(localVal, currInfo.decimals)} ${trip.localCurrency}`;
+      }
+    }
+
+    function renderModalCategoryGrid() {
+      const grid = document.getElementById('expCategoryGrid');
+      grid.innerHTML = CATEGORIES.map(cat => {
+        const isSelected = modalSelectedCategory === cat.id;
+        const classes = isSelected
+          ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600'
+          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+        return `
+          <button type="button" onclick="selectModalCategory('${cat.id}')" class="py-2.5 px-2 rounded-xl border text-xs font-semibold flex flex-col items-center gap-1 transition ${classes}">
+            <span class="text-lg">${cat.icon}</span>
+            <span>${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectModalCategory(catId) {
+      modalSelectedCategory = catId;
+      renderModalCategoryGrid();
+    }
+
+    function updateModalPaymentUI() {
+      document.querySelectorAll('#expPaymentGroup .pay-btn').forEach(btn => {
+        const isSelected = btn.dataset.pay === modalSelectedPayment;
+        if (isSelected) {
+          btn.className = 'pay-btn py-2.5 px-2 rounded-xl border border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        } else {
+          btn.className = 'pay-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. TRIP MANAGER MODAL LOGIC
+    // =========================================================================
+    function openTripModal(openEditCurrent = false) {
+      const modal = document.getElementById('tripModal');
+      populateCurrencySelect();
+      renderTripList();
+
+      const form = document.getElementById('tripForm');
+      if (openEditCurrent) {
+        const trip = getActiveTrip();
+        if (trip) openTripFormForEdit(trip.id);
+      } else {
+        form.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeTripModal() {
+      document.getElementById('tripModal').classList.add('hidden');
+    }
+
+    function populateCurrencySelect() {
+      const select = document.getElementById('tripLocalCurrency');
+      select.innerHTML = Object.entries(CURRENCIES).map(([code, info]) => {
+        return `<option value="${code}">${info.flag} ${code} (${info.name})</option>`;
+      }).join('');
+    }
+
+    function renderTripList() {
+      const container = document.getElementById('tripListContainer');
+      container.innerHTML = state.trips.map(trip => {
+        const isActive = trip.id === state.activeTripId;
+        const currInfo = CURRENCIES[trip.localCurrency] || { flag: '🌍' };
+        const totalHome = trip.expenses.reduce((s, e) => s + (Number(e.localAmount) || 0) * trip.rate, 0);
+
+        return `
+          <div class="p-3.5 rounded-2xl border transition flex items-center justify-between gap-2 ${isActive ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}">
+            <div onclick="switchTrip('${trip.id}')" class="flex-1 min-w-0 cursor-pointer">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-slate-900 text-sm truncate">${escapeHtml(trip.name)}</span>
+                ${isActive ? '<span class="text-[10px] font-bold bg-brand-600 text-white px-1.5 py-0.5 rounded-md shrink-0">使用中</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ${currInfo.flag} ${trip.localCurrency} · ${trip.expenses.length} 筆紀錄 · 總計 HK$ ${formatNumber(totalHome, 0)}
+              </p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openTripFormForEdit('${trip.id}')" title="編輯旅程" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+              ${state.trips.length > 1 ? `
+                <button type="button" onclick="confirmDeleteTrip('${trip.id}')" title="刪除旅程" class="p-2 rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchTrip(tripId) {
+      state.activeTripId = tripId;
+      saveState();
+      filterCategory = 'all';
+      filterPayment = 'all';
+      filterSearch = '';
+      document.getElementById('filterSearch').value = '';
+      document.getElementById('filterPayment').value = 'all';
+      renderAll();
+      closeTripModal();
+      showToast('已切換旅程');
+    }
+
+    function openTripFormForNew() {
+      const form = document.getElementById('tripForm');
+      document.getElementById('tripFormTitle').textContent = '建立新旅程';
+      document.getElementById('tripEditId').value = '';
+      document.getElementById('tripNameInput').value = '';
+      document.getElementById('tripLocalCurrency').value = 'JPY';
+      document.getElementById('tripRateInput').value = CURRENCIES.JPY.defaultRate;
+      document.getElementById('tripBudgetInput').value = '';
+      updateTripRateHint();
+      form.classList.remove('hidden');
+      document.getElementById('tripNameInput').focus();
+    }
+
+    function openTripFormForEdit(tripId) {
+      const trip = state.trips.find(t => t.id === tripId);
+      if (!trip) return;
+      const form = document.getElementById('tripForm');
+      document.getElementById('tripFormTitle').textContent = '編輯旅程設定';
+      document.getElementById('tripEditId').value = trip.id;
+      document.getElementById('tripNameInput').value = trip.name;
+      document.getElementById('tripLocalCurrency').value = trip.localCurrency;
+      document.getElementById('tripRateInput').value = trip.rate;
+      document.getElementById('tripBudgetInput').value = trip.budget || '';
+      updateTripRateHint();
+      form.classList.remove('hidden');
+    }
+
+    function updateTripRateHint() {
+      const code = document.getElementById('tripLocalCurrency').value;
+      const rate = parseFloat(document.getElementById('tripRateInput').value) || 0;
+      const hint = document.getElementById('tripRateHint');
+      if (rate > 0) {
+        hint.textContent = `參考換算：100 ${code} ≈ ${(rate * 100).toFixed(2)} HKD`;
+      } else {
+        hint.textContent = '';
+      }
+    }
+
+    function confirmDeleteTrip(tripId) {
+      const trip = state.trips.find(t => t.id === tripId);
+      if (!trip) return;
+      openConfirmModal(
+        `刪除「${trip.name}」？`,
+        '此旅程內嘅所有消費紀錄都會一併刪除，無法復原。',
+        () => {
+          state.trips = state.trips.filter(t => t.id !== tripId);
+          if (state.activeTripId === tripId) {
+            state.activeTripId = state.trips[0]?.id || null;
+          }
+          saveState();
+          renderTripList();
+          renderAll();
+          showToast('已刪除旅程');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. CUSTOM CONFIRM MODAL
+    // =========================================================================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // =========================================================================
+    // 10. CSV EXPORT (WITH UTF-8 BOM FOR EXCEL)
+    // =========================================================================
+    function exportToCsv() {
+      const trip = getActiveTrip();
+      if (!trip || trip.expenses.length === 0) {
+        showToast('目前未有消費紀錄可以匯出');
+        return;
+      }
+
+      const headers = ['日期', '分類', '備註', '支付方式', `當地金額 (${trip.localCurrency})`, '匯率', '港幣金額 (HKD)'];
+      const sorted = [...trip.expenses].sort((a, b) => b.date.localeCompare(a.date));
+
+      const rows = sorted.map(exp => {
+        const cat = CATEGORIES.find(c => c.id === exp.category)?.label || exp.category;
+        const pay = PAYMENT_LABELS[exp.payment]?.label || exp.payment;
+        const homeAmt = ((Number(exp.localAmount) || 0) * trip.rate).toFixed(2);
+        const noteSafe = `"${String(exp.note || '').replace(/"/g, '""')}"`;
+        return [exp.date, cat, noteSafe, pay, exp.localAmount, trip.rate, homeAmt].join(',');
+      });
+
+      // Add UTF-8 BOM (\uFEFF) so Microsoft Excel opens Traditional Chinese properly
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      const safeTripName = trip.name.replace(/[\\/:*?"<>|]/g, '_');
+      link.download = `${safeTripName}_消費紀錄_${getTodayStr()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('已匯出 CSV 檔案');
+    }
+
+    // =========================================================================
+    // 11. FILTER & TAB HANDLERS
+    // =========================================================================
+    function setCategoryFilter(catId) {
+      filterCategory = catId;
+      renderFilterPills();
+      renderExpenseList(getActiveTrip());
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      const btnList = document.getElementById('tabBtnList');
+      const btnAnalytics = document.getElementById('tabBtnAnalytics');
+      const viewList = document.getElementById('viewList');
+      const viewAnalytics = document.getElementById('viewAnalytics');
+
+      if (tab === 'list') {
+        btnList.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 bg-white text-slate-900 shadow-sm';
+        btnAnalytics.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+        viewList.classList.remove('hidden');
+        viewAnalytics.classList.add('hidden');
+      } else {
+        btnAnalytics.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 bg-white text-slate-900 shadow-sm';
+        btnList.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+        viewAnalytics.classList.remove('hidden');
+        viewList.classList.add('hidden');
+        renderAnalytics(getActiveTrip());
+      }
+    }
+
+    // =========================================================================
+    // 12. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+
+      // Header & FAB buttons
+      document.getElementById('btnOpenTripModal').addEventListener('click', () => openTripModal(false));
+      document.getElementById('btnQuickRate').addEventListener('click', () => openTripModal(true));
+      document.getElementById('btnExportCsv').addEventListener('click', exportToCsv);
+      document.getElementById('btnAddExpense').addEventListener('click', () => openExpenseModal(null));
+
+      // Tabs
+      document.getElementById('tabBtnList').addEventListener('click', () => switchTab('list'));
+      document.getElementById('tabBtnAnalytics').addEventListener('click', () => switchTab('analytics'));
+
+      // Filters
+      document.getElementById('filterSearch').addEventListener('input', (e) => {
+        filterSearch = e.target.value;
+        renderExpenseList(getActiveTrip());
+      });
+      document.getElementById('filterPayment').addEventListener('change', (e) => {
+        filterPayment = e.target.value;
+        renderExpenseList(getActiveTrip());
+      });
+
+      // Expense Modal Controls
+      document.getElementById('btnCurrLocal').addEventListener('click', () => {
+        modalInputCurrency = 'local';
+        updateModalCurrencyUI();
+      });
+      document.getElementById('btnCurrHome').addEventListener('click', () => {
+        modalInputCurrency = 'home';
+        updateModalCurrencyUI();
+      });
+      document.getElementById('expAmount').addEventListener('input', updateConversionPreview);
+
+      document.querySelectorAll('#expPaymentGroup .pay-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modalSelectedPayment = btn.dataset.pay;
+          updateModalPaymentUI();
+        });
+      });
+
+      // Save Expense Form
+      document.getElementById('expenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const trip = getActiveTrip();
+        if (!trip) return;
+
+        const rawAmount = parseFloat(document.getElementById('expAmount').value);
+        if (isNaN(rawAmount) || rawAmount <= 0) return;
+
+        // Convert to local currency if user entered in HKD
+        const currInfo = CURRENCIES[trip.localCurrency] || { decimals: 2 };
+        let localAmount = rawAmount;
+        if (modalInputCurrency === 'home') {
+          localAmount = trip.rate > 0 ? Number((rawAmount / trip.rate).toFixed(currInfo.decimals)) : 0;
+        }
+
+        const expId = document.getElementById('expId').value;
+        const date = document.getElementById('expDate').value || getTodayStr();
+        const note = document.getElementById('expNote').value.trim();
+
+        if (expId) {
+          const idx = trip.expenses.findIndex(item => item.id === expId);
+          if (idx !== -1) {
+            trip.expenses[idx] = {
+              ...trip.expenses[idx],
+              date,
+              category: modalSelectedCategory,
+              payment: modalSelectedPayment,
+              localAmount,
+              note
+            };
+          }
+          showToast('已更新消費紀錄');
+        } else {
+          trip.expenses.unshift({
+            id: generateId('exp'),
+            date,
+            category: modalSelectedCategory,
+            payment: modalSelectedPayment,
+            localAmount,
+            note
+          });
+          showToast('已新增消費紀錄');
+        }
+
+        saveState();
+        renderAll();
+        closeExpenseModal();
+      });
+
+      // Delete Expense Button
+      document.getElementById('btnDeleteExpense').addEventListener('click', () => {
+        const expId = document.getElementById('expId').value;
+        const trip = getActiveTrip();
+        if (!expId || !trip) return;
+
+        openConfirmModal(
+          '刪除這筆消費？',
+          '刪除後將無法復原。',
+          () => {
+            trip.expenses = trip.expenses.filter(e => e.id !== expId);
+            saveState();
+            renderAll();
+            closeExpenseModal();
+            showToast('已刪除消費紀錄');
+          }
+        );
+      });
+
+      // Trip Modal Controls
+      document.getElementById('btnToggleNewTripForm').addEventListener('click', openTripFormForNew);
+      document.getElementById('btnCancelTripForm').addEventListener('click', () => {
+        document.getElementById('tripForm').classList.add('hidden');
+      });
+
+      document.getElementById('tripLocalCurrency').addEventListener('change', (e) => {
+        const code = e.target.value;
+        if (CURRENCIES[code]) {
+          document.getElementById('tripRateInput').value = CURRENCIES[code].defaultRate;
+          updateTripRateHint();
+        }
+      });
+      document.getElementById('tripRateInput').addEventListener('input', updateTripRateHint);
+
+      // Save Trip Form
+      document.getElementById('tripForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('tripEditId').value;
+        const name = document.getElementById('tripNameInput').value.trim();
+        const localCurrency = document.getElementById('tripLocalCurrency').value;
+        const rate = parseFloat(document.getElementById('tripRateInput').value);
+        const budgetRaw = document.getElementById('tripBudgetInput').value;
+        const budget = budgetRaw ? parseFloat(budgetRaw) : 0;
+
+        if (!name || isNaN(rate) || rate <= 0) return;
+
+        if (editId) {
+          const trip = state.trips.find(t => t.id === editId);
+          if (trip) {
+            trip.name = name;
+            trip.localCurrency = localCurrency;
+            trip.rate = rate;
+            trip.budget = budget;
+          }
+          showToast('已更新旅程設定');
+        } else {
+          const newTrip = {
+            id: generateId('trip'),
+            name,
+            homeCurrency: 'HKD',
+            localCurrency,
+            rate,
+            budget,
+            expenses: []
+          };
+          state.trips.unshift(newTrip);
+          state.activeTripId = newTrip.id;
+          showToast('已建立新旅程');
+        }
+
+        saveState();
+        renderTripList();
+        renderAll();
+        document.getElementById('tripForm').classList.add('hidden');
+      });
+
+      // Confirm Modal Action
+      document.getElementById('btnConfirmAction').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') {
+          confirmCallback();
+        }
+        closeConfirmModal();
+      });
+    });
+  </script>
+</body>
+</html>
